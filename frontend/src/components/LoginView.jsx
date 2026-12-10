@@ -16,7 +16,7 @@ export function LoginView({
   onBackHome,
 }) {
   const [showPassword, setShowPassword] = useState(false);
-  const [showHelp, setShowHelp] = useState(true);
+  const [showHelp, setShowHelp] = useState(false);
 
   const isSignup = mode === "signup";
 
