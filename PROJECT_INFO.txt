@@ -1,0 +1,349 @@
+================================================================================
+AUTONOMOUS LOAN SERVICING AGENT — COMPLETE PROJECT INFORMATION & REFERENCE
+================================================================================
+Team: Team Sparx
+Members:
+  - Swargam Pardhasaradhi
+  - Nunugonda Santhosh
+  - Dongari Praveen
+  - Panakanti Karthik Sharma
+  - Chittwara Shreyas
+
+================================================================================
+1. WHAT THIS PROJECT IS & WHAT IT DOES
+================================================================================
+The Autonomous Loan Servicing Agent is an orchestrated multi-agent AI web
+application for banking loan servicing. It combines:
+  1. Controlled SQL database lookups (for exact customer, loan, schedule,
+     ledger, and payment figures—never trusting LLM-generated SQL).
+  2. Document RAG (Retrieval-Augmented Generation) over loan agreements and
+     servicing policy handbooks (returning exact document name, page, and
+     clause citations with prompt-injection checks).
+  3. Deterministic Python financial calculators using Decimal precision
+     (EMI calculation, payment waterfall allocation, amortization CSV,
+     prepayment interest savings, tenure modification, deferment eligibility,
+     and loan health scoring).
+  4. Loan Origination (add new loans for customers or via Bank Officer
+     customer selection, with deterministic EMI and initial schedule seeding).
+  5. Idempotent payment initiation (`pending_settlement`) and HMAC-SHA256 /
+     sandbox settlement callbacks posting itemized `ledger_entries`.
+  6. A LangGraph multi-agent workflow running independent retrieval agents
+     concurrently and enforcing Clause 7.3 dual-authorization guardrails
+     (owning customer consent + Bank Officer authorization).
+  7. A modular React 18 + Vite fintech frontend with AI chat, interactive
+     prepayment payoff charts, loan origination, ledger viewer, health gauges,
+     alerts, ReportLab PDFs, and an approval queue.
+
+Note on Scope:
+This is a synthetic-data demonstration and engineering build. It models a
+settlement lifecycle and itemized ledger, but does not connect to a live
+payment processor, external KYC provider, or production bank-core ledger.
+
+================================================================================
+2. EVERY TECHNOLOGY USED (STACK & PURPOSE)
+================================================================================
+Frontend:
+  - React 18 (^18.3.1) & React DOM   : Modular SPA components, state, light/dark theme
+  - Vite 6 (^6.0.5)                  : Dev server (:5173) with /api proxy & bundler
+  - Axios (^1.7.9)                   : REST client with Bearer JWT request interceptor
+  - Custom SVG + CSS3                : Gradient PayoffChart, HealthGauge, SVG icons
+  - Plus Jakarta Sans & JetBrains Mono: Typography & tabular monospace figures
+  - Nginx (Docker)                   : Production static serving + /api reverse proxy
+
+Backend & API:
+  - Python (3.14 local / 3.12 CI)    : Core backend runtime
+  - FastAPI                          : REST API, OpenAPI docs (/docs), RBAC dependencies
+  - Uvicorn                          : ASGI server (:8000)
+  - Pydantic v2 & pydantic-settings  : Inter-agent contracts, API schemas & .env validation
+  - PyJWT                            : HS256 Bearer JWT authentication
+  - python-multipart                 : Multipart policy file uploads
+  - JSON Structured Logging          : Request correlation (X-Request-ID) & token redaction
+
+Multi-Agent Orchestration & LLM:
+  - LangGraph                        : Typed StateGraph + Send API for parallel branching
+  - LangChain Core                   : Message abstractions
+  - Ollama + langchain-ollama        : Local LLM (llama3:8b at http://localhost:11434) with
+                                       fast 0.25s cached TCP probe & deterministic fallback
+
+RAG & Document Processing:
+  - LangChain Text Splitters         : RecursiveCharacterTextSplitter (chunk_size=550, overlap=80)
+  - PyMuPDF (fitz)                   : PDF text extraction by page number
+  - python-docx                      : Word (.docx) extraction
+  - ChromaDB + SentenceTransformers  : Optional persistent vector store (all-MiniLM-L6-v2)
+  - Lexical TF-Cosine Fallback       : Built-in zero-dependency fallback (exposed in /health)
+
+Database & Persistence:
+  - SQLAlchemy 2 (ORM)               : Relational models & controlled SQL queries
+  - Forward-Only Migration Runner    : backend/app/db/migrations.py (schema_migrations)
+  - PostgreSQL 16 + psycopg[binary]  : Canonical DDL (database/schema.sql) & Docker service
+  - SQLite                           : Zero-setup local fallback (backend/loan_servicing.db)
+
+Reporting, Scheduling, DevOps & Testing:
+  - ReportLab                        : XML-escaped PDF Loan Health Report generation
+  - APScheduler                      : BackgroundScheduler protected by DB SchedulerLock
+  - Pandas                           : Listed in backend/requirements.txt
+  - Docker & Docker Compose          : Full Postgres 16 + FastAPI + React/Nginx stack
+  - pytest + httpx (TestClient)      : 9 automated tests (E2E, RBAC, ledger, hashing)
+  - GitHub Actions                   : CI workflow (.github/workflows/ci.yml)
+
+================================================================================
+3. SYSTEM ARCHITECTURE & HOW IT WORKS END-TO-END
+================================================================================
+Request Flow:
+  User Browser (React + Vite on :5173 or Nginx :8080)
+       |  HTTP REST + Authorization: Bearer <JWT>
+       v
+  FastAPI Backend (:8000)  [backend/app/main.py]
+       |  X-Request-ID correlation, rate limit, JWT/RBAC, prompt-injection scan
+       v
+  LangGraph StateGraph     [backend/app/graph/workflow.py]
+       |
+       +--> 1. orchestrator_understand  (Agent 01)
+       |       Classifies intent (Ollama or rule-based fallback) and selects
+       |       independent retrieval branches via LangGraph Send():
+       |
+       +--> 2a. customer_loan_agent     (Agent 02 - parallel when needed)
+       |        Calls whitelisted SQL functions -> CustomerLoanOutput
+       |
+       +--> 2b. payment_policy_agent    (Agent 03 - parallel when needed)
+       |        Calls SQL payment/schedule queries + RAG policy search ->
+       |        PaymentPolicyOutput with cited passages
+       |
+       +--> 3. servicing_agent          (Agent 04 - fan-in join node)
+       |       Combines SQL + RAG evidence, runs deterministic Python
+       |       calculators/eligibility rules, and synthesizes customer & bank
+       |       summaries (via Ollama or grounded templates)
+       |
+       +--> 4. respond_and_record
+               Persists ServicingRequest, Alerts, and immutable AuditLog rows
+               into SQLite/PostgreSQL, then returns structured ChatResponse.
+
+Selective Parallel Routing Matrix:
+  - emi_increased       -> Customer & Loan || Payment & Policy -> Servicing
+  - payment_not_updated -> Payment & Policy only                -> Servicing
+  - emi_deferment       -> Customer & Loan || Payment & Policy -> Servicing
+  - loan_modification   -> Customer & Loan || Payment & Policy -> Servicing
+  - outstanding_balance -> Customer & Loan only                 -> Servicing
+  - loan_document_query -> Payment & Policy only                -> Servicing
+  - loan_improvement    -> Customer & Loan || Payment & Policy -> Servicing
+  - loan_health_report  -> Customer & Loan || Payment & Policy -> Servicing
+  - general_query       -> Customer & Loan || Payment & Policy -> Servicing
+
+================================================================================
+4. DETAILED IMPLEMENTATION OF THE 4 AGENTS & CALCULATORS
+================================================================================
+Agent 01 — Orchestrator Agent (backend/app/agents/orchestrator.py)
+  - Calls ollama_client.classify_intent(query, loan_id_hint, history).
+  - Supports multi-turn context (e.g., follow-up "What if $350?").
+  - Outputs OrchestratorPlan (Pydantic).
+
+Agent 02 — Customer & Loan Agent (backend/app/agents/customer_loan.py)
+  - NEVER generates raw SQL via LLM. Only calls 4 controlled SQL functions
+    in backend/app/db/sql_tools.py:
+      * get_customer_details(db, customer_id)
+      * get_customer_loans(db, customer_id)
+      * get_loan_details(db, loan_id, customer_id)
+      * get_outstanding_balance(db, loan_id, customer_id)
+
+Agent 03 — Payment & Policy Agent (backend/app/agents/payment_policy.py)
+  - SQL payment retrieval (backend/app/db/sql_tools.py):
+      * get_payment_history(db, customer_id, loan_id, limit=20)
+      * get_payment_schedule(db, loan_id)
+      * get_unconfirmed_payments(db, customer_id, loan_id)
+  - RAG policy retrieval (backend/app/rag/vector_store.py):
+      * Parses .txt, .md, .pdf, .docx from documents/ into page-tracked chunks.
+      * Searches ChromaDB or deterministic lexical TF-cosine vectors and
+        returns PolicyCitation items (doc_name, page, clause, snippet, score).
+
+Agent 04 — Servicing Agent & Calculators
+  (backend/app/agents/servicing.py & backend/app/agents/calculators.py)
+  - calculate_emi(principal, annual_rate_pct, tenure_months)
+  - allocate_payment_waterfall(outstanding_balance, annual_rate_pct, payment_amount, accrued_fee=0.0):
+    Decimal ROUND_HALF_UP allocation (Fee -> Interest -> Principal).
+  - generate_full_amortization_schedule(balance, annual_rate_pct, emi, max_months=360)
+  - simulate_amortization(...) & build_payoff_curve(...)
+  - analyze_emi_change(loan, schedule, citations)
+  - evaluate_deferment_eligibility(customer, loan, requested_months)
+  - evaluate_loan_modification(customer, loan)
+  - simulate_loan_improvement(loan, extra_monthly, lump_sum)
+  - compute_loan_health(customer, loan, payments, schedule)
+
+================================================================================
+5. FILE-BY-FILE PROJECT MAP (WHAT IS WHAT)
+================================================================================
+Root & DevOps Files:
+  - README.md                : Setup, launch, Docker, and test guide
+  - PROJECT_INFO.txt         : Complete architecture & technical reference
+  - start.ps1                : Windows PowerShell launcher (waits for /health)
+  - docker-compose.yml       : PostgreSQL 16 + FastAPI + React/Nginx stack
+  - .gitignore               : Excludes .venv, node_modules, dist, .db, chroma_data, .env
+  - .github/workflows/ci.yml : GitHub Actions (compileall, pytest, Vite build)
+
+Database, Documents & Docs:
+  - database/schema.sql                   : Canonical PostgreSQL DDL (12 tables)
+  - documents/loan_servicing_policy.txt   : Master servicing policy clauses
+  - documents/loan_agreement_addendum.txt : Sample loan terms (LN-1001, LN-1002, LN-2001)
+  - docs/PHASE1_DESIGN.md                 : Phase 1 architecture & Team Sparx task split
+
+Backend (backend/):
+  - backend/Dockerfile                    : Python 3.12 container image
+  - backend/requirements.txt              : Python dependencies
+  - backend/.env.example                  : Environment variable template
+  - backend/.env                          : Local development environment config
+  - backend/app/config.py                 : Settings & validate_runtime_security()
+  - backend/app/logging_config.py         : Structured JSON logging & PII redaction
+  - backend/app/auth.py                   : JWT creation/decoding & require_bank_officer
+  - backend/app/main.py                   : FastAPI app, middleware, and all REST routes
+  - backend/app/schemas/agent_contracts.py: Pydantic v2 inter-agent state contracts
+  - backend/app/schemas/api.py            : Pydantic v2 HTTP request/response models
+  - backend/app/db/models.py              : SQLAlchemy ORM entities
+  - backend/app/db/migrations.py          : Forward-only versioned migration runner
+  - backend/app/db/session.py             : Engine, SessionLocal, init_db(), session_scope()
+  - backend/app/db/seed.py                : PBKDF2-HMAC-SHA256 hashing & demo data seeder
+  - backend/app/db/sql_tools.py           : Controlled SQL query functions
+  - backend/app/llm/ollama_client.py      : Ollama client, injection detector, fallbacks
+  - backend/app/rag/vector_store.py       : Document parser, splitter, Chroma/TF-cosine RAG
+  - backend/app/agents/orchestrator.py    : Agent 01
+  - backend/app/agents/customer_loan.py   : Agent 02
+  - backend/app/agents/payment_policy.py  : Agent 03
+  - backend/app/agents/servicing.py       : Agent 04
+  - backend/app/agents/calculators.py     : Decimal financial math & eligibility engine
+  - backend/app/graph/workflow.py         : LangGraph StateGraph & persistence node
+  - backend/app/services/pdf_report.py    : XML-escaped ReportLab PDF generator
+  - backend/app/services/scheduler.py     : APScheduler + DB distributed lock
+
+Frontend (frontend/):
+  - frontend/Dockerfile                      : Multi-stage Node 22 + Nginx build
+  - frontend/nginx.conf                      : Nginx SPA & /api proxy config
+  - frontend/package.json                    : React 18, Axios, Vite scripts
+  - frontend/vite.config.js                  : Dev server (:5173) & proxy to :8000
+  - frontend/index.html                      : Fonts & mount root
+  - frontend/src/main.jsx                    : React entrypoint
+  - frontend/src/api.js                      : Axios instance with Bearer JWT header
+  - frontend/src/styles.css                  : Light & Dark fintech theme styling
+  - frontend/src/App.jsx                     : App shell, auth, state, error handling
+  - frontend/src/components/Icons.jsx        : Inline SVG icons
+  - frontend/src/components/StatusBadge.jsx  : Status pill component
+  - frontend/src/components/PayoffChart.jsx  : Gradient PayoffChart & HealthGauge
+  - frontend/src/components/LoginView.jsx    : Login view & dev quick-fill buttons
+  - frontend/src/components/ChatView.jsx     : AI chat & LangGraph execution inspector
+  - frontend/src/components/DashboardView.jsx: Portfolio, Add New Loan form, Simulator,
+                                               Idempotent Payments, Ledger & CSV export
+  - frontend/src/components/ReportsDocsView.jsx: Health Gauge, KYC renewal, RAG Docs, Audit
+  - frontend/src/components/AlertsView.jsx   : Proactive alerts & officer scan trigger
+  - frontend/src/components/ApprovalsView.jsx: Clause 7.3 dual-authorization queue
+
+Tests (tests/):
+  - tests/test_loan_servicing_e2e.py         : 7 E2E tests (scenarios, origination, ledger,
+                                               HMAC settlement, RBAC, rate limiting, prod guards)
+  - tests/test_password_hashing.py           : 2 PBKDF2 & legacy hash verification tests
+
+================================================================================
+6. DATABASE SCHEMA (12 TABLES IN database/schema.sql & models.py)
+================================================================================
+  1. customers          : customer_id, full_name, email, phone, password_hash, role,
+                          kyc_status, credit_score, monthly_income
+  2. loans              : loan_id, customer_id, loan_type, principal_amount, interest_rate,
+                          previous_interest_rate, rate_type, tenure_months, remaining_tenure_months,
+                          current_emi, previous_emi, emi_change_reason, outstanding_balance,
+                          next_due_date, deferments_used, missed_payments_count, status
+  3. emi_schedule       : schedule_id, loan_id, installment_number, due_date, scheduled_emi,
+                          principal_component, interest_component, status
+  4. payments           : payment_id, loan_id, customer_id, transaction_ref, provider_ref,
+                          amount, payment_date, settled_at, payment_mode, status, remarks
+  5. ledger_entries     : entry_id, loan_id, payment_id, idempotency_key, entry_type,
+                          total_amount, interest_applied, principal_applied, fee_applied,
+                          balance_before, balance_after, created_at
+  6. idempotency_keys   : idempotency_key, endpoint, customer_id, request_hash,
+                          response_status, response_json, created_at
+  7. loan_documents     : doc_id, loan_id, customer_id, doc_name, doc_type, file_path, chunk_count
+  8. servicing_requests : request_id, customer_id, loan_id, intent, user_query, customer_response,
+                          bank_summary, recommended_action, requires_customer_consent,
+                          customer_consented, requires_bank_approval, bank_approval_status,
+                          approved_by, payload_json
+  9. alerts             : alert_id, customer_id, loan_id, alert_type, severity, title, message,
+                          action_required, is_resolved
+ 10. audit_logs         : audit_id, request_id, customer_id, loan_id, agent_name, action, details_json
+ 11. schema_migrations  : version, description, applied_at
+ 12. scheduler_locks    : lock_name, locked_by, expires_at
+
+================================================================================
+7. FASTAPI REST ENDPOINTS (backend/app/main.py)
+================================================================================
+  GET  /health                             : System status, Ollama, DB, RAG backend & chunk count
+  POST /api/auth/login                     : Rate-limited login returning JWT + legacy hash upgrade
+  GET  /api/auth/me                        : Authenticated user profile
+  GET  /api/customers                      : Bank Officer only; lists customers for origination
+  POST /api/chat                           : LangGraph 4-agent workflow with multi-turn & injection log
+  GET  /api/loans                          : Lists customer's loans (or all loans for bank_officer)
+  POST /api/loans                          : Originates a new loan (owner-scoped or officer-assigned)
+  GET  /api/loans/{loan_id}                : Loan workspace (customer, loan, payments, schedule, health)
+  GET  /api/loans/{loan_id}/ledger         : Itemized ledger allocations for the loan
+  GET  /api/loans/{loan_id}/schedule.csv   : Downloadable full Decimal amortization CSV
+  POST /api/loans/{loan_id}/simulate       : Prepayment savings & payoff trajectory curve
+  POST /api/loans/{loan_id}/pay            : Idempotent payment initiation (pending_settlement)
+  POST /api/payments/{payment_id}/settle   : HMAC/sandbox settlement callback -> Decimal ledger post
+  POST /api/payments/{payment_id}/reconcile: Bank Officer only; reconciles & posts to ledger
+  POST /api/customer/kyc-verify            : Completes demo KYC renewal & resolves alerts
+  GET  /api/requests                       : Lists servicing requests (scoped by customer or officer)
+  POST /api/requests/{id}/consent          : Owning customer only; pending_consent -> pending_bank
+  POST /api/requests/{id}/bank-decision    : Bank Officer only; requires pending_bank; applies change
+  GET  /api/alerts                         : Lists active/resolved alerts
+  POST /api/alerts/{alert_id}/resolve      : Marks an alert resolved
+  POST /api/monitor/run                    : Bank Officer only; distributed-locked scan + PDFs
+  GET  /api/reports/{loan_id}/pdf          : Streams XML-escaped ReportLab Loan Health PDF
+  GET  /api/documents                      : Lists indexed policy documents
+  POST /api/documents/upload               : Bank Officer only; header/injection/size checks + UUID name
+  GET  /api/audit-logs                     : Lists immutable agent/security/ledger audit records
+
+================================================================================
+8. SECURITY & GUARDRAILS IMPLEMENTED
+================================================================================
+  - Password Hashing     : PBKDF2-HMAC-SHA256 (310,000 iterations + random 16-byte salt);
+                           legacy SHA-256 demo hashes auto-upgrade upon successful login.
+  - Production Checks    : APP_ENV=production rejects default JWT_SECRET (<32 chars or dev),
+                           default PAYMENT_WEBHOOK_SECRET, wildcard '*' CORS, and demo seeding.
+  - CORS Policy          : Explicit CORS_ORIGINS allowlist, allow_credentials=False.
+  - Role-Based Access    : /api/customers, /api/monitor/run, /api/documents/upload,
+                           /api/payments/{id}/reconcile, and /api/requests/{id}/bank-decision
+                           require bank_officer.
+  - Dual Authorization   : Customer consent allowed ONLY for owning customer while pending_consent;
+                           bank decision requires pending_bank (409 on replay).
+  - Financial Integrity  : Idempotency-Key enforcement; payments stay pending_settlement until
+                           HMAC/sandbox settlement posts Decimal waterfall allocations.
+  - Login Rate Limiting  : Sliding window (10 failures / 60s -> HTTP 429).
+  - Upload & AI Safety   : Extension allowlist, PDF/DOCX magic bytes, prompt-injection scan,
+                           empty-file rejection (400), 10 MiB cap (413), UUID filenames.
+  - PDF & SQL Safety     : ReportLab Paragraph inputs XML-escaped; whitelisted SQLAlchemy only.
+
+================================================================================
+9. DEMO ACCOUNTS, HOW TO RUN & TESTS
+================================================================================
+Demo Credentials (Development Mode):
+  - Customer (Aarav Mehta)  : aarav.mehta@example.com / demo123    (LN-1001 Home, LN-1002 Auto)
+  - Customer (Priya Nair)   : priya.nair@example.com  / demo123    (LN-2001 Personal, pending KYC)
+  - Bank Officer (Vikram)   : officer@sparxbank.com   / officer123 (Full portfolio & approvals)
+
+One-Command Launch (Windows PowerShell from repo root):
+  powershell -ExecutionPolicy Bypass -File .\start.ps1
+
+Manual Startup:
+  Terminal 1 (Backend):
+    cd backend
+    .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+  Terminal 2 (Frontend):
+    cd frontend
+    npm.cmd run dev
+  Optional Terminal 3 (Local LLM):
+    ollama serve
+
+Docker Compose (PostgreSQL 16 + FastAPI + React/Nginx):
+  docker compose up --build
+
+Run All Automated Tests (9 tests total):
+  .\backend\.venv\Scripts\python.exe -m pytest tests/ -v
+
+Build Frontend for Production:
+  cd frontend
+  npm.cmd run build
+================================================================================

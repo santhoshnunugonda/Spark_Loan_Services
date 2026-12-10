@@ -1,0 +1,54 @@
+AUTONOMOUS LOAN SERVICING POLICY & CUSTOMER AGREEMENT HANDBOOK
+Document ID: POL-2026-MASTER
+Effective Date: January 1, 2026
+
+======================================================================
+SECTION 1: FLOATING INTEREST RATE & EMI RESET CLAUSES (Clause 4.1 - 4.3)
+======================================================================
+Page 1 | Clause 4.1 — Benchmark-Linked Interest Reset
+For floating-rate loan accounts, the applicable annual interest rate is linked to the Bank External Benchmark Lending Rate (EBLR) plus the contracted credit spread. Rate resets occur quarterly on the 1st business day of January, April, July, and October.
+
+Page 1 | Clause 4.2 — Impact of Rate Change on EMI vs. Tenure
+When the benchmark interest rate increases by 0.25% or more, the Bank recalculates the Equated Monthly Installment (EMI) so that the loan amortizes within the original contracted maturity date, unless the customer previously opted for tenure extension within regulatory limits. Written notification is issued 15 days prior to the revised EMI due date.
+
+Page 1 | Clause 4.3 — Late Fee & Escrow Adjustments
+If an installment remains unpaid 5 calendar days past the due date, a late payment fee of 2.0% of the overdue EMI (capped at ₹500) or escrow insurance adjustment may be reflected in the following billing statement.
+
+======================================================================
+SECTION 2: EMI DEFERMENT & HARDSHIP RELIEF POLICY (Clause 7.1 - 7.4)
+======================================================================
+Page 2 | Clause 7.1 — Eligibility for Temporary EMI Deferment
+An active customer may apply for a temporary EMI deferment (payment holiday) of 1 to 3 consecutive months provided:
+(a) The loan account has been active for at least 6 months and has at least 6 months of remaining tenure;
+(b) No more than 2 missed/overdue payments have occurred in the preceding 12 months;
+(c) The customer has used fewer than 2 deferments over the lifetime of the loan;
+(d) The customer's credit score on record is 640 or higher (accounts below 640 require special Risk Committee escalation).
+
+Page 2 | Clause 7.2 — Interest Accrual During Deferment
+During an approved deferment window, principal repayment is paused, while simple interest continues to accrue on the outstanding principal balance and is capitalized or adjusted into remaining EMIs at the end of the deferment period.
+
+Page 2 | Clause 7.3 — Dual Authorization Requirement
+No EMI deferment, tenure restructuring, or rate modification may take effect without BOTH:
+(1) Explicit verified customer consent acknowledging the revised repayment schedule, AND
+(2) Formal Bank Officer authorization in the servicing portal.
+
+======================================================================
+SECTION 3: LOAN MODIFICATION, PREPAYMENT & IMPROVEMENT (Clause 9.1 - 9.3)
+======================================================================
+Page 3 | Clause 9.1 — Prepayment & Part-Payment Rules
+Floating-rate individual loans carry zero prepayment penalty for lump-sum part-payments or extra monthly principal contributions. Fixed-rate loans permit up to 25% of outstanding principal per calendar year without penalty; excess prepayments attract a 1.5% early-settlement fee.
+
+Page 3 | Clause 9.2 — Tenure Restructuring & Loan Improvement
+Customers with healthy repayment history (0 overdue installments and credit score >= 700) may request either:
+- EMI Reduction via tenure extension (subject to maximum product tenure of 360 months for Home Loans, 84 months for Auto Loans, and 60 months for Personal Loans); OR
+- Tenure Reduction via accelerated monthly payments or lump-sum prepayment to reduce total interest cost.
+
+======================================================================
+SECTION 4: PAYMENT PROCESSING & RECONCILIATION (Clause 11.1 - 11.2)
+======================================================================
+Page 4 | Clause 11.1 — Payment Clearing Windows
+ACH and AutoDebit payments settle within 1 to 2 business days. Instant UPI/Wire transfers normally confirm within 2 hours. If a transaction remains in "pending" status beyond 48 hours or shows "failed"/"reversed", the Servicing Team must verify the UTR/transaction reference and raise a reconciliation ticket.
+
+Page 4 | Clause 11.2 — Missing Documents & Periodic Review
+Customers with pending KYC renewal, income proof updates, or collateral insurance certificates will receive automated reminders during periodic servicing scans. Unresolved missing documents past 30 days are flagged for bank review.
+
