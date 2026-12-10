@@ -156,6 +156,17 @@ export default function App() {
     await runAction(() => loadLoanWorkspace(loanId), "Unable to load selected loan workspace");
   };
 
+  const formatApiError = (err, fallbackMsg) => {
+    const detail = err?.response?.data?.detail;
+    if (Array.isArray(detail)) {
+      return detail.map((d) => d?.msg || JSON.stringify(d)).join("; ") || fallbackMsg;
+    }
+    if (typeof detail === "string" && detail.trim()) {
+      return detail;
+    }
+    return fallbackMsg;
+  };
+
   const handleLogin = async (e) => {
     e.preventDefault();
     setLoginError("");
@@ -165,7 +176,7 @@ export default function App() {
       const meRes = await api.get("/api/auth/me");
       setUser(meRes.data);
     } catch (err) {
-      setLoginError(err.response?.data?.detail || "Login failed");
+      setLoginError(formatApiError(err, "Login failed"));
     }
   };
 
@@ -183,7 +194,7 @@ export default function App() {
       setUser(meRes.data);
       setTab("dashboard");
     } catch (err) {
-      setLoginError(err.response?.data?.detail || "Sign up failed");
+      setLoginError(formatApiError(err, "Sign up failed"));
     }
   };
 
@@ -191,6 +202,15 @@ export default function App() {
     localStorage.removeItem("sparx_token");
     setUser(null);
     setPublicPage("home");
+    setEmail("");
+    setPassword("");
+    setFullName("");
+    setLoginError("");
+    setSelectedLoanId("");
+    setCustomers([]);
+    setAlerts([]);
+    setRequests([]);
+    setAuditLogs([]);
     setChatHistory([]);
     setLatestTurn(null);
     setLoans([]);
