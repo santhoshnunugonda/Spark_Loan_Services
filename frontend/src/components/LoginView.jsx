@@ -16,7 +16,7 @@ export function LoginView({
   onBackHome,
 }) {
   const [showPassword, setShowPassword] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
+  const [showHelp, setShowHelp] = useState(true);
 
   const isSignup = mode === "signup";
 
@@ -136,55 +136,53 @@ export function LoginView({
             )}
           </div>
 
-          {import.meta.env.DEV && (
-            <div className="auth-help-wrap">
-              <button type="button" className="auth-help-toggle" onClick={() => setShowHelp((v) => !v)}>
-                <span>{showHelp ? "▾" : "▸"}</span> Need access or a password reset?
-              </button>
-              {showHelp && (
-                <div className="auth-help-panel">
-                  <p className="muted" style={{ margin: "0 0 10px", fontSize: 12.5 }}>
-                    For production environments, contact your Bank Servicing Administrator. For local demo testing, quick-fill a synthetic account:
-                  </p>
-                  <div className="demo-pills">
-                    <button
-                      type="button"
-                      className="pill-btn"
-                      onClick={() => {
-                        setMode("signin");
-                        setEmail("aarav.mehta@example.com");
-                        setPassword("demo123");
-                      }}
-                    >
-                      Aarav (Customer)
-                    </button>
-                    <button
-                      type="button"
-                      className="pill-btn"
-                      onClick={() => {
-                        setMode("signin");
-                        setEmail("priya.nair@example.com");
-                        setPassword("demo123");
-                      }}
-                    >
-                      Priya (KYC Demo)
-                    </button>
-                    <button
-                      type="button"
-                      className="pill-btn"
-                      onClick={() => {
-                        setMode("signin");
-                        setEmail("officer@sparxbank.com");
-                        setPassword("officer123");
-                      }}
-                    >
-                      Vikram (Bank Officer)
-                    </button>
-                  </div>
+          <div className="auth-help-wrap">
+            <button type="button" className="auth-help-toggle" onClick={() => setShowHelp((v) => !v)}>
+              <span>{showHelp ? "▾" : "▸"}</span> Need access or a password reset?
+            </button>
+            {showHelp && (
+              <div className="auth-help-panel">
+                <p className="muted" style={{ margin: "0 0 10px", fontSize: 12.5 }}>
+                  For production environments, contact your Bank Servicing Administrator. For local demo testing, quick-fill a synthetic account:
+                </p>
+                <div className="demo-pills">
+                  <button
+                    type="button"
+                    className="pill-btn"
+                    onClick={() => {
+                      setMode("signin");
+                      setEmail("aarav.mehta@example.com");
+                      setPassword("demo123");
+                    }}
+                  >
+                    Aarav (Customer)
+                  </button>
+                  <button
+                    type="button"
+                    className="pill-btn"
+                    onClick={() => {
+                      setMode("signin");
+                      setEmail("priya.nair@example.com");
+                      setPassword("demo123");
+                    }}
+                  >
+                    Priya (KYC Demo)
+                  </button>
+                  <button
+                    type="button"
+                    className="pill-btn"
+                    onClick={() => {
+                      setMode("signin");
+                      setEmail("officer@sparxbank.com");
+                      setPassword("officer123");
+                    }}
+                  >
+                    Vikram (Bank Officer)
+                  </button>
                 </div>
-              )}
-            </div>
-          )}
+              </div>
+            )}
+          </div>
         </div>
       </main>
     </div>
