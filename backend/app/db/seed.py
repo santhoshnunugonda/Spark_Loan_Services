@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import secrets
 from datetime import date, datetime, timedelta, timezone
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.models import Alert, Customer, EMISchedule, LedgerEntry, Loan, Payment
@@ -82,6 +83,7 @@ def seed_demo_data(db: Session) -> None:
         ),
     ]
     db.add_all(customers)
+    db.flush()
 
     loans = [
         Loan(
@@ -149,6 +151,7 @@ def seed_demo_data(db: Session) -> None:
         ),
     ]
     db.add_all(loans)
+    db.flush()
 
     schedules = [
         EMISchedule(
@@ -198,6 +201,7 @@ def seed_demo_data(db: Session) -> None:
         ),
     ]
     db.add_all(schedules)
+    db.flush()
 
     payments = [
         Payment(
@@ -257,6 +261,7 @@ def seed_demo_data(db: Session) -> None:
         ),
     ]
     db.add_all(payments)
+    db.flush()
 
     alerts = [
         Alert(
@@ -283,6 +288,7 @@ def seed_demo_data(db: Session) -> None:
         ),
     ]
     db.add_all(alerts)
+    db.flush()
 
     ledger_entries = [
         LedgerEntry(
@@ -311,5 +317,8 @@ def seed_demo_data(db: Session) -> None:
         ),
     ]
     db.add_all(ledger_entries)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from sqlalchemy import inspect, text
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.models import Base, SchemaMigration
@@ -35,5 +36,8 @@ def run_migrations(target_engine: Engine) -> list[str]:
                 db.add(SchemaMigration(version=version, description=description))
                 applied_now.append(version)
         if applied_now:
-            db.commit()
+            try:
+                db.commit()
+            except IntegrityError:
+                db.rollback()
     return applied_now

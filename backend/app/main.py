@@ -382,6 +382,7 @@ def create_loan(
         maturity_date=maturity_date,
     )
     db.add(new_loan)
+    db.flush()
 
     # Seed initial upcoming EMI schedule installments using exact amortization rows
     sched_rows = generate_full_amortization_schedule(
