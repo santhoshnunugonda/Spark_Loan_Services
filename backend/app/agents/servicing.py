@@ -199,20 +199,54 @@ def run_servicing_agent(
             fallback_text = "No matching policy passage was found in the indexed documents."
         bank_summary = f"Document RAG query returned {len(citations)} passage(s)."
 
+    elif intent in {
+        IntentType.EMI_INCREASED,
+        IntentType.EMI_DEFERMENT,
+        IntentType.LOAN_MODIFICATION,
+        IntentType.OUTSTANDING_BALANCE,
+        IntentType.LOAN_IMPROVEMENT,
+        IntentType.LOAN_HEALTH_REPORT,
+    } and not loan:
+        calculations = {
+            "customer_id": customer.customer_id if customer else None,
+            "loans_count": len(loans),
+        }
+        fallback_text = (
+            "No active loan account is linked to your profile yet. "
+            "Open the 'Loan, Ledger & Sim' tab and click 'Add New Loan' to originate a loan first—then I can run EMI diagnostics, balance checks, deferment eligibility, and prepayment simulations."
+        )
+        recommendations.append("Create your first loan under 'Loan, Ledger & Sim' → 'Add New Loan'.")
+        next_steps.append("Once a loan is created, ask any Servicing Conversation question.")
+        bank_summary = f"No loans on profile for {customer.customer_id if customer else 'unknown'} during '{intent.value}' query."
+
     else:
         calculations = {
             "customer_id": customer.customer_id if customer else None,
             "loans_count": len(loans),
         }
-        if loan:
+        if citations and any(len(w) >= 4 for w in user_query.lower().split()):
+            top = citations[0]
+            fallback_text = (
+                f"Based on {top.doc_name} (Page {top.page}, {top.clause}): {top.snippet}"
+            )
+            if loan:
+                fallback_text += (
+                    f"\n\nYour active {loan.loan_type} ({loan.loan_id}) currently has balance ₹{loan.outstanding_balance:,.2f} "
+                    f"and EMI ₹{loan.current_emi:,.2f} (next due {loan.next_due_date.isoformat()})."
+                )
+            next_steps.append("Ask a specific follow-up or review the cited policy passages on the right.")
+        elif loan:
             fallback_text = (
                 f"Hello {customer.full_name if customer else ''}! Your primary {loan.loan_type} ({loan.loan_id}) "
                 f"has an outstanding balance of ₹{loan.outstanding_balance:,.2f}, current EMI ₹{loan.current_emi:,.2f}, "
-                f"and next due date {loan.next_due_date.isoformat()}. You can ask about EMI changes, payment status, "
-                f"deferments, loan modifications, prepayment savings, or policy clauses."
+                f"interest rate {loan.interest_rate}% p.a., and next due date {loan.next_due_date.isoformat()}. "
+                f"You can ask about EMI changes, payment status, deferments, loan modifications, prepayment savings, or policy clauses."
             )
         else:
-            fallback_text = "How can I assist you with your loan account, payments, or policy questions today?"
+            fallback_text = (
+                f"Hello {customer.full_name if customer else ''}! You currently have no active loans on your profile. "
+                "Go to 'Loan, Ledger & Sim' → 'Add New Loan' to create a loan, or ask me any loan servicing policy question."
+            )
         bank_summary = f"General servicing query handled for {customer.customer_id if customer else 'unknown'}."
 
     grounded_facts = {

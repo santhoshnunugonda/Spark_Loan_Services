@@ -49,6 +49,10 @@ class OllamaClient:
 
         parsed = urlparse(self.base_url)
         host = parsed.hostname or "localhost"
+        if settings.app_env.strip().lower() == "production" and host in {"localhost", "127.0.0.1"}:
+            self._cached_available = False
+            self._cached_at = now
+            return False
         port = parsed.port or (443 if parsed.scheme == "https" else 11434)
         available = False
         try:
@@ -259,15 +263,15 @@ class OllamaClient:
         elif any(k in q for k in ["modify", "modification", "restructure", "extend tenure", "reduce emi", "tenure change"]) or ("tenure" in q and "lower" in q):
             intent = IntentType.LOAN_MODIFICATION
             rag_query = "loan modification tenure restructuring approval consent"
-        elif any(k in q for k in ["outstanding", "balance left", "remaining balance", "how much do i owe", "payoff"]):
-            intent = IntentType.OUTSTANDING_BALANCE
-            rag_query = "outstanding balance payoff"
-        elif any(k in q for k in ["what does the policy", "policy say", "clause", "agreement", "document", "terms", "penalty", "penalties"]) and not any(w in q for w in ["improve", "extra", "save interest", "scenario", "pay off faster"]):
+        elif any(k in q for k in ["what does the policy", "policy say", "clause", "agreement", "document", "terms", "penalty", "penalties", "late fee", "overdue", "grace period", "kyc", "eblr", "rule", "rules"]) and not any(w in q for w in ["improve", "extra", "save interest", "scenario", "pay off faster"]):
             intent = IntentType.LOAN_DOCUMENT_QUERY
             rag_query = query
         elif any(k in q for k in ["improve", "prepay", "prepayment", "pay off faster", "save interest", "repayment scenario", "extra monthly"]) or ("extra" in q and "payment" in q) or (extra_monthly is not None or lump_sum is not None):
             intent = IntentType.LOAN_IMPROVEMENT
             rag_query = "prepayment part-payment rules loan improvement tenure reduction"
+        elif any(k in q for k in ["outstanding", "balance left", "remaining balance", "how much do i owe", "payoff", "next due", "due date", "when is my emi", "what is my emi", "current emi", "interest rate", "loan details"]):
+            intent = IntentType.OUTSTANDING_BALANCE
+            rag_query = "outstanding balance payoff"
         elif any(k in q for k in ["health report", "loan health", "summary report", "account health", "monthly report"]):
             intent = IntentType.LOAN_HEALTH_REPORT
             rag_query = "loan health monitoring missing documents review"

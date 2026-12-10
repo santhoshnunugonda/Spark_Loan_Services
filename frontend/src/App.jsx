@@ -75,13 +75,24 @@ export default function App() {
     }
   }, []);
 
+  const formatApiError = (err, fallbackMsg) => {
+    const detail = err?.response?.data?.detail;
+    if (Array.isArray(detail)) {
+      return detail.map((d) => d?.msg || JSON.stringify(d)).join("; ") || fallbackMsg;
+    }
+    if (typeof detail === "string" && detail.trim()) {
+      return detail;
+    }
+    return fallbackMsg;
+  };
+
   const runAction = async (fn, fallbackMsg) => {
     setErrorBanner("");
     setBusyAction(true);
     try {
       await fn();
     } catch (err) {
-      setErrorBanner(err.response?.data?.detail || fallbackMsg || "Action failed");
+      setErrorBanner(formatApiError(err, fallbackMsg || "Action failed"));
     } finally {
       setBusyAction(false);
     }
@@ -96,7 +107,7 @@ export default function App() {
       });
       setSimResult(res.data);
     } catch (err) {
-      setErrorBanner(err.response?.data?.detail || "Simulation failed");
+      setErrorBanner(formatApiError(err, "Simulation failed"));
     }
   };
 
@@ -141,7 +152,7 @@ export default function App() {
         await loadLoanWorkspace(targetId);
       }
     } catch (err) {
-      setErrorBanner(err.response?.data?.detail || "Failed to refresh workspace data");
+      setErrorBanner(formatApiError(err, "Failed to refresh workspace data"));
     }
   };
 
@@ -154,17 +165,6 @@ export default function App() {
   const handleSelectLoan = async (loanId) => {
     setSelectedLoanId(loanId);
     await runAction(() => loadLoanWorkspace(loanId), "Unable to load selected loan workspace");
-  };
-
-  const formatApiError = (err, fallbackMsg) => {
-    const detail = err?.response?.data?.detail;
-    if (Array.isArray(detail)) {
-      return detail.map((d) => d?.msg || JSON.stringify(d)).join("; ") || fallbackMsg;
-    }
-    if (typeof detail === "string" && detail.trim()) {
-      return detail;
-    }
-    return fallbackMsg;
   };
 
   const handleLogin = async (e) => {
@@ -222,6 +222,10 @@ export default function App() {
   const sendChat = async (textOverride) => {
     const text = (textOverride ?? query).trim();
     if (!text || sending) return;
+    if (text.length < 2) {
+      setErrorBanner("Please enter at least 2 characters in Servicing Conversation.");
+      return;
+    }
     setSending(true);
     setBanner("");
     setErrorBanner("");
@@ -243,9 +247,13 @@ export default function App() {
       });
       setLatestTurn(res.data);
       setChatHistory((prev) => [...prev, { role: "agent", data: res.data }]);
-      await refreshData(res.data.loan_id || selectedLoanId);
+      try {
+        await refreshData(res.data.loan_id || selectedLoanId);
+      } catch {
+        // Keep chat response visible even if background workspace refresh fails
+      }
     } catch (err) {
-      setErrorBanner(err.response?.data?.detail || "Failed to contact servicing agents");
+      setErrorBanner(formatApiError(err, "Failed to contact servicing agents"));
     } finally {
       setSending(false);
     }
